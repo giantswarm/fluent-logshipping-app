@@ -7,6 +7,10 @@ and this project's packages adheres to [Semantic Versioning](http://semver.org/s
 
 ## [Unreleased]
 
+### Changed
+
+- Replace the allow-all NetworkPolicy with a CiliumNetworkPolicy by default (plain NetworkPolicy as fallback): egress limited to the API server, DNS and the configured outputs, metrics ingress limited to alloy. Egress and ingress can be overridden via values.
+
 ## [5.6.1] - 2026-11-26
 
 ### Added
