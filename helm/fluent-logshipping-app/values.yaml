@@ -127,6 +127,12 @@ extraFilters:
   preprocessing: ""
   postprocessing: ""
 
+ciliumNetworkPolicy:
+  enabled: true
+  egress: []
+  extraEgress: []
+  ingress: []
+
 serviceMonitor:
   enabled: true
   # -- (duration) Prometheus scrape interval.
