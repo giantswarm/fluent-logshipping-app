@@ -1,4 +1,107 @@
 {{- if and .Values.outputs .Values.outputs.inputLogTypes }}
+{{- $needsDNS := not (has .Release.Namespace (list "kube-system" "giantswarm")) }}
+{{- $aws := or .Values.outputs.aws.cloudWatch.enabled .Values.outputs.aws.S3.enabled }}
+{{- $userPorts := list }}
+{{- if .Values.outputs.elasticsearch.enabled }}
+{{- $userPorts = append $userPorts (toString .Values.outputs.elasticsearch.port) }}
+{{- end }}
+{{- if and .Values.outputs.aws.S3.enabled .Values.outputs.aws.S3.endpoint }}
+{{- $url := urlParse .Values.outputs.aws.S3.endpoint }}
+{{- $hostParts := splitList ":" $url.host }}
+{{- if gt (len $hostParts) 1 }}
+{{- $userPorts = append $userPorts (last $hostParts) }}
+{{- else if eq $url.scheme "http" }}
+{{- $userPorts = append $userPorts "80" }}
+{{- else }}
+{{- $userPorts = append $userPorts "443" }}
+{{- end }}
+{{- end }}
+{{- $userPorts = uniq $userPorts }}
+{{- if .Values.ciliumNetworkPolicy.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  labels:
+    {{- include "labels.common" . | nindent 4 }}
+  name: {{ include "resource.networkPolicy.name" . }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "labels.selector" . | nindent 6 }}
+  egress:
+  {{- with .Values.ciliumNetworkPolicy.egress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    - toEntities:
+        - kube-apiserver
+    {{- if $needsDNS }}
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: coredns
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: k8s-dns-node-cache
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+            - port: "1053"
+              protocol: ANY
+    {{- end }}
+    {{- if $aws }}
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDR:
+        - 169.254.169.254/32
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    {{- end }}
+    {{- if $userPorts }}
+    # Elasticsearch and custom S3 endpoints are user-defined and may run in or outside the cluster.
+    - toEntities:
+        - world
+        - cluster
+      toPorts:
+        - ports:
+          {{- range $userPorts }}
+            - port: {{ . | quote }}
+              protocol: TCP
+          {{- end }}
+    {{- end }}
+  {{- end }}
+  {{- with .Values.ciliumNetworkPolicy.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  ingress:
+  {{- with .Values.ciliumNetworkPolicy.ingress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+  {{- if .Values.serviceMonitor.enabled }}
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: alloy
+            app.kubernetes.io/instance: alloy-metrics
+      toPorts:
+        - ports:
+            - port: {{ .Values.fluentbit.port | quote }}
+              protocol: {{ .Values.fluentbit.protocol }}
+  {{- else }}
+    - {}
+  {{- end }}
+  {{- end }}
+{{- else }}
 kind: NetworkPolicy
 apiVersion: networking.k8s.io/v1
 metadata:
@@ -11,12 +114,54 @@ spec:
     matchLabels:
       {{- include "labels.selector" . | nindent 6 }}
   ingress:
-  - ports:
-    - port: {{ .Values.fluentbit.port }}
-      protocol: {{ .Values.fluentbit.protocol }}
+  {{- if .Values.serviceMonitor.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alloy
+              app.kubernetes.io/instance: alloy-metrics
+      ports:
+        - port: {{ .Values.fluentbit.port }}
+          protocol: {{ .Values.fluentbit.protocol }}
+  {{- end }}
   egress:
-  - {}
+    - ports:
+        - port: 443
+          protocol: TCP
+        - port: 6443
+          protocol: TCP
+        {{- range $userPorts }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    {{- if $needsDNS }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+        - port: 1053
+          protocol: UDP
+        - port: 1053
+          protocol: TCP
+    {{- end }}
+    {{- if $aws }}
+    - to:
+        - ipBlock:
+            cidr: 169.254.169.254/32
+      ports:
+        - port: 80
+          protocol: TCP
+    {{- end }}
   policyTypes:
-  - Egress
-  - Ingress
+    - Egress
+    - Ingress
+{{- end }}
 {{- end }}
