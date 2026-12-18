@@ -6,7 +6,11 @@
 {{- $userPorts = append $userPorts (toString .Values.outputs.elasticsearch.port) }}
 {{- end }}
 {{- if and .Values.outputs.aws.S3.enabled .Values.outputs.aws.S3.endpoint }}
-{{- $url := urlParse .Values.outputs.aws.S3.endpoint }}
+{{- $endpoint := .Values.outputs.aws.S3.endpoint }}
+{{- if not (contains "://" $endpoint) }}
+{{- $endpoint = printf "https://%s" $endpoint }}
+{{- end }}
+{{- $url := urlParse $endpoint }}
 {{- $hostParts := splitList ":" $url.host }}
 {{- if gt (len $hostParts) 1 }}
 {{- $userPorts = append $userPorts (last $hostParts) }}
