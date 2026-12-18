@@ -25,6 +25,6 @@ spec:
     kind: DaemonSet
     name:  {{ include "resource.default.name"  . }}
   updatePolicy:
-    updateMode: Auto
+    updateMode: Recreate
 {{ end }}
 {{ end }}
