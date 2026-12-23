@@ -40,12 +40,13 @@ The following table lists the configurable parameters of the fluent-logshipping-
 | `outputs.elasticsearch.config.syslog.indexName`           | Elasticsearch syslog index name                                                   | `syslog`          |
 | `ciliumNetworkPolicy.enabled`                         | Render a CiliumNetworkPolicy. When false, a plain NetworkPolicy is rendered instead | `true`          |
 | `ciliumNetworkPolicy.egress`                          | Replaces the default CiliumNetworkPolicy egress rules when set                   | `[]`              |
-| `ciliumNetworkPolicy.extraEgress`                     | CiliumNetworkPolicy egress rules added to the defaults. Not used by the NetworkPolicy fallback | `[]` |
+| `ciliumNetworkPolicy.extraEgress`                     | CiliumNetworkPolicy egress rules added to the defaults                         | `[]`              |
 | `ciliumNetworkPolicy.ingress`                         | Replaces the default CiliumNetworkPolicy ingress rules when set                  | `[]`              |
+| `networkPolicy.extraEgress`                           | NetworkPolicy egress rules added to the defaults, used when `ciliumNetworkPolicy.enabled` is false | `[]` |
 
 ## Network policies
 
 The default policies allow the Kubernetes API, DNS, and the configured outputs: AWS on 443, the Elasticsearch port, and the port of a custom S3 endpoint. Metrics can only be scraped by alloy-metrics in `kube-system`.
 
-An output running in the cluster is reached on its pod port, not its Service port, so allow that port with `ciliumNetworkPolicy.extraEgress` when they differ.
+An output running in the cluster is reached on its pod port, not its Service port, so allow that port with `ciliumNetworkPolicy.extraEgress`, or `networkPolicy.extraEgress` with the NetworkPolicy fallback, when they differ.
 

@@ -164,6 +164,9 @@ spec:
         - port: 80
           protocol: TCP
     {{- end }}
+  {{- with .Values.networkPolicy.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   policyTypes:
     - Egress
     - Ingress

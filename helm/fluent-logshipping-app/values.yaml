@@ -133,6 +133,9 @@ ciliumNetworkPolicy:
   extraEgress: []
   ingress: []
 
+networkPolicy:
+  extraEgress: []
+
 serviceMonitor:
   enabled: true
   # -- (duration) Prometheus scrape interval.
